@@ -38,7 +38,7 @@ module Gourami
               value = instance_variable_get(:"@#{name}")
               default = options_with_defaults[:default]
 
-              if value.nil? && default
+              if value.nil? && (default || boolean_default?(options_with_defaults))
                 default.respond_to?(:call) ? instance_exec(&default) : default
               else
                 value
@@ -140,13 +140,16 @@ module Gourami
 
       self.class.attributes.each do |name, opts = {}|
         name = name.to_s
+        boolean_default = boolean_default?(self.class.merge_default_attribute_options(opts)) if opts[:type] == :boolean
 
         if attrs.key?(name)
           value = attrs[name]
           provided_attributes_names[name] = opts
+        elsif boolean_default
+          provided_attributes_names.delete(name)
         end
 
-        if value.nil? && opts[:required] && !opts[:default]
+        if value.nil? && opts[:required] && !opts[:default] && !boolean_default
           # TODO: Consider raising this during validate or perform instead.
           raise RequiredAttributeError, "#{name.inspect} is a required attribute of #{self.class.to_s}"
         end
@@ -154,6 +157,11 @@ module Gourami
         send(:"_#{name}=", value)
       end
     end
+
+    def boolean_default?(options)
+      options[:type] == :boolean && !options[:default].nil?
+    end
+    private :boolean_default?
 
     # Offer descendants the opportunity to modify attribute values as they are set.
     #

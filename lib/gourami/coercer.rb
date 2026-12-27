@@ -12,6 +12,11 @@ module Gourami
     def setter_filter(attribute_name, value, options)
       type = options[:type]
 
+      # Leave omitted booleans unset so the reader can evaluate the default.
+      if value.nil? && boolean_default?(options) && !attribute_provided?(attribute_name)
+        return super(attribute_name, value, options)
+      end
+
       if type
         raise ":coerce_#{type} does not exist. Did you forget to add a plugin for :coerce_#{type}?" unless respond_to?(:"coerce_#{type}")
 

@@ -1,6 +1,57 @@
 require_relative "./spec_helper"
 
 describe Gourami::Form do
+  describe "boolean defaults" do
+    let(:form_class) { Class.new(Gourami::Form) }
+
+    it "keeps the existing provided state for booleans without a default" do
+      form_class.attribute(:enabled, :type => :boolean)
+      form = form_class.new(:enabled => true)
+      form.set_attributes({})
+      assert_equal({ :enabled => false }, form.provided_attributes)
+    end
+
+    it "uses a class default when resetting a required boolean" do
+      form_class.set_default_attribute_options(:boolean, :default => true)
+      form_class.attribute(:enabled, :type => :boolean, :required => true)
+      form = form_class.new(:enabled => false)
+      form.set_attributes({})
+      assert_equal(true, form.enabled)
+      assert_equal({}, form.provided_attributes)
+    end
+
+    it "uses the default only for an omitted value when nil is coerced to false" do
+      form_class.attribute(:enabled, :type => :boolean, :default => true)
+      form = form_class.new
+      assert_equal(true, form.enabled?)
+      assert_equal({}, form.provided_attributes)
+      assert_equal(false, form_class.new(:enabled => nil).enabled)
+      form.enabled = false
+      assert_equal(false, form.enabled)
+      form.set_attributes({})
+      assert_equal(true, form.enabled)
+    end
+
+    it "accepts a false default even when the attribute is required and allows nil" do
+      form_class.attribute(:enabled, :type => :boolean, :default => false, :required => true, :allow_nil => true)
+      assert_equal(false, form_class.new.enabled)
+      assert_equal(false, form_class.new(:enabled => nil).enabled)
+    end
+
+    it "evaluates a default block in the form only when needed" do
+      form_class.attribute(:enabled, :type => :boolean) { active }
+      form_class.attribute(:active, :type => :boolean)
+      assert_equal(true, form_class.new(:active => true).enabled)
+      assert_equal(false, form_class.new(:active => true, :enabled => false).enabled)
+    end
+
+    it "still requires a boolean without a default" do
+      form_class.attribute(:enabled, :type => :boolean, :required => true)
+      assert_raises(Gourami::RequiredAttributeError) { form_class.new }
+      assert_equal(false, form_class.new(:enabled => false).enabled)
+    end
+  end
+
   describe ".plugin" do
     it "mixes in ClassMethods, InstanceMethods, and calls apply then configure" do
       calls = []
